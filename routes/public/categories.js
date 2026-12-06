@@ -4,8 +4,8 @@ import prisma from '../_db.js'
 const router = Router()
 
 // Lista plana con parentId (el sitio arma el árbol). Una categoría principal cuenta
-// sus productos + los de sus subcategorías; una subcategoría sin productos activos
-// no se publica (se van llenando conforme se clasifican productos en el admin).
+// sus productos + los de sus subcategorías; una categoría o subcategoría sin productos
+// activos y visibles no se publica (reaparece sola cuando tiene contenido).
 router.get('/', async (req, res) => {
   try {
     const categories = await prisma.category.findMany({
@@ -24,7 +24,7 @@ router.get('/', async (req, res) => {
           parentId: c.parentId,
           productCount: c._count.products + (childTotal.get(c.id) ?? 0),
         }))
-        .filter(c => !c.parentId || c.productCount > 0),
+        .filter(c => c.productCount > 0),
     )
   } catch (e) {
     return res.status(500).json({ error: 'Error interno del servidor' })
