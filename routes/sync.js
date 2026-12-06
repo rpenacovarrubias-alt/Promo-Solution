@@ -31,14 +31,34 @@ async function resolveCategoryId(rawCategory) {
   return category.id
 }
 
+// Procesa `items` con `fn` de a `size` en paralelo (la BD está lejos de Vercel: una consulta
+// por producto en serie no alcanza a terminar un catálogo de miles dentro de los 300 s).
+async function inChunks(items, size, fn) {
+  for (let i = 0; i < items.length; i += size) await Promise.all(items.slice(i, i + size).map(fn))
+}
+
 async function upsertProducts(providerId, normalizedProducts) {
   let added = 0, updated = 0
 
-  for (const p of normalizedProducts) {
-    const existing = await prisma.product.findUnique({
-      where: { providerId_externalId: { providerId, externalId: p.externalId } },
-      include: { _count: { select: { images: true } }, category: { select: { parentId: true } } },
-    })
+  // Una sola consulta con todo lo existente del proveedor, en vez de un findUnique por producto.
+  const existingRows = await prisma.product.findMany({
+    where: { providerId },
+    select: {
+      id: true, externalId: true, name: true, description: true, categoryId: true, basePrice: true, stock: true, isActive: true,
+      category: { select: { parentId: true } },
+      _count: { select: { images: true } },
+    },
+  })
+  const existingByExternalId = new Map(existingRows.map(e => [e.externalId, e]))
+
+  const toUpdate = []
+  const toCreate = []
+
+  // Un proveedor puede repetir una clave: se queda la última (antes la segunda fila actualizaba a la primera).
+  const unique = [...new Map(normalizedProducts.map(p => [p.externalId, p])).values()]
+
+  for (const p of unique) {
+    const existing = existingByExternalId.get(p.externalId)
 
     // Si el producto ya está clasificado en una SUBCATEGORÍA (lib/subcategoryRules.js), la sincronización
     // no lo regresa a la categoría cruda del proveedor.
@@ -49,17 +69,29 @@ async function upsertProducts(providerId, normalizedProducts) {
     const isActive = (p.isActive ?? true) && Number(p.basePrice) > 0 && hasImage
     const data = { name: p.name, description: p.description, categoryId, basePrice: p.basePrice, stock: p.stock, isActive }
 
-    if (existing) {
-      await prisma.product.update({ where: { id: existing.id }, data })
-      updated++
-    } else {
-      const created = await prisma.product.create({ data: { providerId, externalId: p.externalId, ...data } })
-      if (p.images?.length) await prisma.productImage.createMany({ data: p.images.map(img => ({ productId: created.id, url: img.url, isPrimary: img.isPrimary })) })
-      if (p.colors?.length) await prisma.productColor.createMany({ data: p.colors.map(c => ({ productId: created.id, colorName: c.colorName, hex: c.hex })) })
-      if (p.variants?.length) await prisma.productVariant.createMany({ data: p.variants.map(v => ({ productId: created.id, size: v.size, material: v.material, minQty: v.minQty })) })
-      added++
-    }
+    if (!existing) { toCreate.push({ p, data }); continue }
+
+    // Solo se escribe lo que cambió: en una sincronización normal casi todo el catálogo queda igual.
+    const changed =
+      existing.name !== data.name ||
+      (existing.description ?? null) !== (data.description ?? null) ||
+      existing.categoryId !== data.categoryId ||
+      Number(existing.basePrice).toFixed(2) !== Number(data.basePrice).toFixed(2) ||
+      (existing.stock ?? null) !== (data.stock ?? null) ||
+      existing.isActive !== data.isActive
+    if (changed) toUpdate.push({ id: existing.id, data })
+    updated++
   }
+
+  await inChunks(toUpdate, 20, ({ id, data }) => prisma.product.update({ where: { id }, data }))
+
+  await inChunks(toCreate, 10, async ({ p, data }) => {
+    const created = await prisma.product.create({ data: { providerId, externalId: p.externalId, ...data } })
+    if (p.images?.length) await prisma.productImage.createMany({ data: p.images.map(img => ({ productId: created.id, url: img.url, isPrimary: img.isPrimary })) })
+    if (p.colors?.length) await prisma.productColor.createMany({ data: p.colors.map(c => ({ productId: created.id, colorName: c.colorName, hex: c.hex })) })
+    if (p.variants?.length) await prisma.productVariant.createMany({ data: p.variants.map(v => ({ productId: created.id, size: v.size, material: v.material, minQty: v.minQty })) })
+    added++
+  })
 
   return { added, updated }
 }
