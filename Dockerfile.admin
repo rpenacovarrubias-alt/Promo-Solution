@@ -13,6 +13,7 @@ RUN apk add --no-cache libc6-compat
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
 RUN npm ci
 
 # ── 2. Build del frontend (Vite) ─────────────────────────────────────────────
@@ -43,7 +44,6 @@ COPY --from=builder /app/routes        ./routes
 COPY --from=builder /app/lib           ./lib
 COPY --from=builder /app/server.js     ./server.js
 COPY --from=builder /app/package.json  ./package.json
-COPY prisma ./prisma
 
 USER appuser
 
