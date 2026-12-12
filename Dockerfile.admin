@@ -7,7 +7,7 @@
 # ============================================================
 
 FROM node:20-alpine AS base
-RUN apk add --no-cache libc6-compat
+RUN apk add --no-cache libc6-compat openssl
 
 # ── 1. Instalar dependencias ──────────────────────────────────────────────────
 FROM base AS deps
