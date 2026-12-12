@@ -15,7 +15,7 @@ import app from './app.js'
 
 const PORT = process.env.PORT || 4000
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`✅ Promo Solution Admin — puerto ${PORT}`)
   console.log(`   Ambiente: ${process.env.NODE_ENV ?? 'development'}`)
   console.log(`   API pública: /api/public/*  (requiere X-API-Key)`)
