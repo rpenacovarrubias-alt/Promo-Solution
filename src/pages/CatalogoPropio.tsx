@@ -256,7 +256,7 @@ export default function CatalogoPropio() {
             <DialogDescription>Los campos marcados con * son obligatorios. Sin imagen o sin precio el producto queda inactivo.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Código" required hint={editing ? 'No se puede cambiar.' : 'Se le antepone PS- si no lo trae.'}>
+            <Field label="Código" required hint={editing ? 'No se puede cambiar.' : 'Único por producto, ej. PS-0001.'}>
               <Input value={form.code} onChange={e => set('code', e.target.value)} disabled={!!editing} placeholder="PS-0001" />
             </Field>
             <Field label="Nombre" required>

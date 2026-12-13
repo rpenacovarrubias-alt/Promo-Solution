@@ -170,7 +170,7 @@ router.post('/import', async (req, res) => {
       const line = i + 2 // fila real en Excel (1 = encabezados)
       const d = parseRow(rows[i])
       if (!d.code && !d.name) continue // fila vacía
-      if (d.code.startsWith('PS-EJEMPLO')) continue
+      if (d.code.startsWith('EJEMPLO')) continue
       result.total++
       if (seen.has(d.code)) { result.errors.push({ row: line, code: d.code, message: 'Código repetido en el archivo' }); continue }
       seen.add(d.code)
