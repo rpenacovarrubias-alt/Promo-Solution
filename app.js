@@ -21,6 +21,7 @@ import productsRouter    from './routes/products.js'
 import providersRouter   from './routes/providers.js'
 import julioPendientesRouter from './routes/julioPendientes.js'
 import ownCatalogRouter from './routes/ownCatalog.js'
+import mediaRouter from './routes/media.js'
 import quotesRouter      from './routes/quotes.js'
 import servicesRouter    from './routes/services.js'
 import syncRouter        from './routes/sync.js'
@@ -65,6 +66,9 @@ app.use(express.urlencoded({ extended: false }))
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', service: 'promo-solution-admin', timestamp: new Date().toISOString() })
 })
+
+// ── Imágenes subidas desde el panel: públicas (las carga el navegador del visitante) ──
+app.use('/api/media', mediaRouter)
 
 // ── Rutas API pública (requieren X-API-Key) ───────────────────────────────────
 app.use('/api/public/products',   requireApiKey, publicProductsRouter)

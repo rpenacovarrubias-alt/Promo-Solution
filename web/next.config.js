@@ -38,6 +38,11 @@ const nextConfig = {
         hostname: 'admin.promosolution.com.mx',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'admin-staging.promosolution.com.mx',
+        pathname: '/**',
+      },
       // Doble Vela (imágenes servidas directo desde su dominio)
       {
         protocol: 'https',

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
-import { Plus, Pencil, Trash2, Search, FileDown, FileUp, Package, AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { Plus, Pencil, Trash2, Search, FileDown, FileUp, ImagePlus, Package, AlertTriangle, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -99,6 +99,7 @@ export default function CatalogoPropio() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<OwnProduct | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [imagesOpen, setImagesOpen] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -185,6 +186,9 @@ export default function CatalogoPropio() {
           </Button>
           <Button variant="outline" onClick={() => setImportOpen(true)}>
             <FileUp className="mr-2 h-4 w-4" />Importar Excel
+          </Button>
+          <Button variant="outline" onClick={() => setImagesOpen(true)}>
+            <ImagePlus className="mr-2 h-4 w-4" />Subir imágenes
           </Button>
           <Button onClick={openCreate}>
             <Plus className="mr-2 h-4 w-4" />Nuevo producto
@@ -359,6 +363,7 @@ export default function CatalogoPropio() {
         </DialogContent>
       </Dialog>
 
+      {imagesOpen && <ImagesDialog onClose={() => setImagesOpen(false)} onDone={load} />}
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} onDone={() => { setPage(1); load() }} />}
     </div>
   )
@@ -479,5 +484,112 @@ function Stat({ n, label, bad }: { n: number; label: string; bad?: boolean }) {
       <div className={`text-xl font-semibold tabular-nums ${bad ? 'text-destructive' : ''}`}>{n}</div>
       <div className="text-xs text-muted-foreground">{label}</div>
     </div>
+  )
+}
+
+// ── Subir imágenes desde una carpeta del equipo ─────────────────────────────────
+// El nombre de cada archivo dice a qué producto va: CODIGO.jpg = principal, CODIGO_2.jpg = extra.
+// Cada foto se reduce aquí en el navegador (máx. 1600 px, JPEG) antes de enviarla.
+interface ImgResult { status: 'asignada' | 'sin_producto' | 'error'; file: string; message?: string; code?: string; role?: string; product?: string; activated?: boolean }
+
+const MAX_SIDE = 1600
+
+async function compress(file: File): Promise<string> {
+  const bmp = await createImageBitmap(file)
+  const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bmp.width * k)
+  canvas.height = Math.round(bmp.height * k)
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#fff' // los PNG con fondo transparente quedarían negros en JPEG
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  const blob: Blob = await new Promise((ok, no) => canvas.toBlob(b => (b ? ok(b) : no(new Error('No se pudo reducir'))), 'image/jpeg', 0.85))
+  return new Promise((ok, no) => {
+    const r = new FileReader()
+    r.onload = () => ok(String(r.result).split(',')[1] ?? '')
+    r.onerror = () => no(new Error('No se pudo leer'))
+    r.readAsDataURL(blob)
+  })
+}
+
+function ImagesDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [results, setResults] = useState<ImgResult[]>([])
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const busy = progress !== null && progress.done < progress.total
+
+  const run = async (files: File[]) => {
+    const imgs = files.filter(f => f.type.startsWith('image/'))
+    if (!imgs.length) return toast.error('No elegiste imágenes')
+    setResults([]); setProgress({ done: 0, total: imgs.length })
+    for (const f of imgs) {
+      let r: ImgResult
+      try {
+        const data = await compress(f)
+        const res = await fetch('/api/catalogo-propio/media', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ filename: f.name, data }),
+        })
+        const json = await res.json().catch(() => ({}))
+        r = res.ok || json.status ? { file: f.name, ...json } : { file: f.name, status: 'error', message: json.error ?? 'Error al subir' }
+      } catch {
+        r = { file: f.name, status: 'error', message: 'No se pudo procesar el archivo' }
+      }
+      setResults(prev => [...prev, r])
+      setProgress(p => (p ? { ...p, done: p.done + 1 } : p))
+    }
+    onDone()
+  }
+
+  const ok = results.filter(r => r.status === 'asignada').length
+  const bad = results.length - ok
+
+  return (
+    <Dialog open onOpenChange={o => !o && !busy && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Subir imágenes desde tu computadora</DialogTitle>
+          <DialogDescription>
+            Nombra cada archivo con el código del producto: <code>MCLSU0104.jpg</code> es la imagen principal y <code>MCLSU0104_2.jpg</code>, <code>_3</code>… son extras.
+            Un producto inactivo que reciba su imagen principal y tenga precio se activa solo.
+          </DialogDescription>
+        </DialogHeader>
+
+        <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={e => { const f = Array.from(e.target.files ?? []); e.target.value = ''; run(f) }} />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+          className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed text-sm text-muted-foreground transition-colors hover:bg-muted/50 disabled:opacity-60"
+        >
+          <ImagePlus className="h-5 w-5" strokeWidth={1.5} />
+          {busy ? `Subiendo ${progress!.done + 1} de ${progress!.total}…` : 'Elegir imágenes (puedes seleccionar varias con Ctrl+A en la carpeta)'}
+        </button>
+
+        {results.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm">
+              <span className="font-medium text-emerald-700">{ok} asignadas</span>
+              {bad > 0 && <span className="ml-3 font-medium text-destructive">{bad} con problema</span>}
+            </p>
+            <ul className="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-3 text-xs">
+              {results.map((r, i) => (
+                <li key={i} className={r.status === 'asignada' ? '' : 'text-destructive'}>
+                  <strong>{r.file}</strong>{' → '}
+                  {r.status === 'asignada'
+                    ? `${r.product} (${r.role}${r.activated ? ', producto activado' : ''})`
+                    : r.message}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={onClose}>{results.length ? 'Cerrar' : 'Cancelar'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

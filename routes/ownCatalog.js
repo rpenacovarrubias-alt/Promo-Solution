@@ -151,6 +151,67 @@ router.delete('/:id', async (req, res) => {
   }
 })
 
+
+// ── Subir imágenes desde una carpeta local ────────────────────────────────────
+// Body: { filename, data: <imagen en base64> }. El nombre del archivo dice a qué producto va:
+//   MCLSU0104.jpg      → imagen principal del producto con código MCLSU0104
+//   MCLSU0104_2.jpg    → imagen extra (también -2, " 2")
+// El panel ya redujo la foto (máx. 1600 px, JPEG); aquí solo se valida que sea imagen de verdad.
+const MAX_IMG = 1_400_000
+const magic = (b) =>
+  (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff && 'image/jpeg') ||
+  (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && 'image/png') ||
+  (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' && 'image/webp') || null
+
+router.post('/media', async (req, res) => {
+  const { filename, data } = req.body ?? {}
+  if (typeof filename !== 'string' || typeof data !== 'string') return res.status(400).json({ error: 'Faltan filename y data' })
+  try {
+    const buf = Buffer.from(data, 'base64')
+    if (buf.length === 0 || buf.length > MAX_IMG) return res.status(400).json({ status: 'error', file: filename, message: 'La imagen está vacía o pesa más de 1.4 MB' })
+    const mime = magic(buf)
+    if (!mime) return res.status(400).json({ status: 'error', file: filename, message: 'No es una imagen JPG, PNG o WebP' })
+
+    // "MCLSU0104_2.jpg" → código MCLSU0104, extra · "MCLSU0104.jpg" → principal
+    const base = filename.replace(/\.[^.]+$/, '').trim()
+    const m = base.match(/^(.*?)(?:[\s_-]+(\d{1,2}))?$/)
+    const provider = await getOwnProvider()
+    const find = (code) => prisma.product.findFirst({
+      where: { providerId: provider.id, externalId: { equals: code, mode: 'insensitive' } },
+      select: { id: true, name: true, basePrice: true, isActive: true },
+    })
+    // Primero "CÓDIGO_2" (extra); si no hay tal producto, el nombre completo puede ser un código con guion (ABC-12).
+    let code = (m?.[1] || base).toUpperCase()
+    let isExtra = !!m?.[2] && Number(m[2]) > 1
+    let product = await find(code)
+    if (!product && m?.[2]) { code = base.toUpperCase(); isExtra = false; product = await find(code) }
+    if (!product) return res.json({ status: 'sin_producto', file: filename, message: `Ningún producto tiene el código ${code}` })
+
+    const media = await prisma.productMedia.create({ data: { filename, mimeType: mime, size: buf.length, data: buf }, select: { id: true } })
+    const proto = (req.get('x-forwarded-proto') || req.protocol).split(',')[0]
+    const url = `${proto}://${req.get('host')}/api/media/${media.id}`
+
+    let activated = false
+    if (isExtra) {
+      await prisma.productImage.create({ data: { productId: product.id, url, isPrimary: false } })
+    } else {
+      // Reemplaza la principal (la anterior solía ser una URL que ya no carga).
+      await prisma.$transaction([
+        prisma.productImage.deleteMany({ where: { productId: product.id, isPrimary: true } }),
+        prisma.productImage.create({ data: { productId: product.id, url, isPrimary: true } }),
+        ...(!product.isActive && Number(product.basePrice) > 0
+          ? [prisma.product.update({ where: { id: product.id }, data: { isActive: true } })]
+          : []),
+      ])
+      activated = !product.isActive && Number(product.basePrice) > 0
+    }
+    res.json({ status: 'asignada', file: filename, code, role: isExtra ? 'extra' : 'principal', product: product.name, activated })
+  } catch (e) {
+    console.error('[catalogo-propio media]', e)
+    res.status(500).json({ status: 'error', file: filename, message: 'Error al guardar la imagen' })
+  }
+})
+
 // ── Importar Excel ────────────────────────────────────────────────────────────
 // Body: { file: <xlsx en base64>, dryRun: boolean }. dryRun valida TODO sin guardar (vista previa).
 router.post('/import', async (req, res) => {

@@ -396,6 +396,19 @@ enum JulioRole {
   @@schema("promo_panel")
 }
 
+// Imágenes subidas desde el panel (catálogo propio). Se guardan en la BD para no depender de
+// volúmenes ni de un almacén externo; se sirven públicas en /api/media/:id (ver routes/media.js).
+model ProductMedia {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@schema("promo_panel")
+}
+
 // Pendientes que Julio le deja al equipo: pasar a un humano (HUMAN) o una pregunta
 // que no supo contestar con la base de conocimiento (GAP).
 model JulioEscalation {
