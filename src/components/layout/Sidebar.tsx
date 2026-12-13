@@ -19,7 +19,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const SITIO_PUBLICO_URL = 'https://promosolution-web.vercel.app'
+const SITIO_PUBLICO_URL = 'https://promosolution.com.mx'
 
 interface NavItem {
   to: string
