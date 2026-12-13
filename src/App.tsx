@@ -22,6 +22,8 @@ const Colecciones = lazy(() => import('@/pages/Colecciones'))
 const Categorias = lazy(() => import('@/pages/Categorias'))
 const Usuarios = lazy(() => import('@/pages/Usuarios'))
 const Paginas  = lazy(() => import('@/pages/Paginas'))
+const CatalogoPropio = lazy(() => import('@/pages/CatalogoPropio'))
+const PendientesJulio = lazy(() => import('@/pages/PendientesJulio'))
 
 function PageLoader() {
   return (
@@ -47,6 +49,8 @@ export default function App() {
                 <Route path="/proveedores" element={<Proveedores />} />
                 <Route path="/catalogos" element={<Catalogos />} />
                 <Route path="/productos" element={<Productos />} />
+                <Route path="/catalogo-propio" element={<CatalogoPropio />} />
+                <Route path="/pendientes-julio" element={<PendientesJulio />} />
                 <Route path="/servicios" element={<Servicios />} />
                 <Route path="/clientes" element={<Clientes />} />
                 <Route path="/cotizaciones" element={<Cotizaciones />} />

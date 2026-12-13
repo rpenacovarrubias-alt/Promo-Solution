@@ -19,6 +19,8 @@ import configRouter      from './routes/config.js'
 import pagesRouter       from './routes/pages.js'
 import productsRouter    from './routes/products.js'
 import providersRouter   from './routes/providers.js'
+import julioPendientesRouter from './routes/julioPendientes.js'
+import ownCatalogRouter from './routes/ownCatalog.js'
 import quotesRouter      from './routes/quotes.js'
 import servicesRouter    from './routes/services.js'
 import syncRouter        from './routes/sync.js'
@@ -88,6 +90,8 @@ app.use('/api/config',      configRouter)
 app.use('/api/pages',       pagesRouter)
 app.use('/api/products',    productsRouter)
 app.use('/api/providers',   providersRouter)
+app.use('/api/julio-pendientes', julioPendientesRouter)
+app.use('/api/catalogo-propio', ownCatalogRouter)
 app.use('/api/quotes',      quotesRouter)
 app.use('/api/services',    servicesRouter)
 app.use('/api/sync',        syncRouter)

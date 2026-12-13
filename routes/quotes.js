@@ -1,33 +1,12 @@
 import { Router } from 'express'
-import { renderToStream, renderToBuffer } from '@react-pdf/renderer'
+import { renderToStream } from '@react-pdf/renderer'
 import * as XLSX from 'xlsx'
 import React from 'react'
 import prisma from './_db.js'
 import { QuotePdfDocument } from '../lib/pdf/quotePdf.js'
-import { sendMail } from '../lib/mail.js'
+import { loadQuoteFull, loadPdfLogo, renderQuotePdf, emailQuoteToClient } from '../lib/quoteDelivery.js'
 
 const router = Router()
-
-async function loadQuoteFull(id) {
-  return prisma.quote.findUnique({
-    where: { id },
-    include: {
-      client: true,
-      seller: { select: { name: true } },
-      items: {
-        include: {
-          product: {
-            include: {
-              images: { orderBy: { isPrimary: 'desc' }, take: 1 },
-              provider: { select: { name: true } },
-            },
-          },
-          service: true,
-        },
-      },
-    },
-  })
-}
 
 function itemName(item) {
   return item.product?.name ?? item.service?.name ?? 'Item'
@@ -41,14 +20,6 @@ function itemCode(item) {
 
 function itemProvider(item) {
   return item.product?.provider?.name ?? ''
-}
-
-async function loadPdfLogo() {
-  const configRows = await prisma.config.findMany({
-    where: { key: { in: ['logos.principal', 'logos.secundario', 'logos.uso.pdf'] } },
-  })
-  const cfg = Object.fromEntries(configRows.map((r) => [r.key, r.value]))
-  return (cfg['logos.uso.pdf'] === 'Secundario' ? cfg['logos.secundario'] : cfg['logos.principal']) || null
 }
 
 function folioOf(quote) {
@@ -163,24 +134,8 @@ router.post('/:id/send', async (req, res) => {
     if (!quote) return res.status(404).json({ error: 'Quote not found' })
     if (!quote.client.email) return res.status(400).json({ error: 'El cliente no tiene correo registrado' })
 
-    const logoUrl = await loadPdfLogo()
-    const pdfBuffer = await renderToBuffer(
-      React.createElement(QuotePdfDocument, { quote, logoUrl }),
-    )
-    const folio = folioOf(quote)
-    const total = Number(quote.total).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })
-
-    const sent = await sendMail({
-      to: quote.client.email,
-      subject: `Cotización ${folio} — Promo Solution`,
-      html: `
-        <p>Hola ${quote.client.name},</p>
-        <p>Adjuntamos tu cotización <strong>${folio}</strong> por un total de ${total}.</p>
-        <p>Cualquier duda, responde este correo y con gusto te apoyamos.</p>
-      `,
-      account: 'ventas',
-      attachments: [{ filename: `${folio}.pdf`, content: pdfBuffer }],
-    })
+    const pdfBuffer = await renderQuotePdf(quote)
+    const sent = await emailQuoteToClient(quote, pdfBuffer)
     if (!sent) return res.status(502).json({ error: 'No se pudo enviar el correo (revisa la configuración SMTP)' })
 
     const updated = await prisma.quote.update({
@@ -221,6 +176,9 @@ router.get('/:id/excel', async (req, res) => {
       Código: itemCode(item),
       Concepto: itemName(item),
       'Técnica': item.printTechnique || '',
+      Color: item.colorName || '',
+      Talla: item.size || '',
+      Notas: item.notes || '',
       Cantidad: item.quantity,
       'Precio unitario': parseFloat(item.unitPrice),
       Subtotal: parseFloat(item.subtotal),

@@ -156,6 +156,9 @@ model Product {
   isActive    Boolean          @default(true)
   isVisible   Boolean          @default(true)
   isFeatured  Boolean          @default(false)
+  // Ficha de catálogo propio (Promosolution); los proveedores con API los dejan en null.
+  printArea           String?   // Área de impresión (ej. "Pecho 10x10 cm; espalda 30x40 cm")
+  suggestedTechniques String?   // Técnicas de impresión sugeridas (texto libre: "Bordado, Vinil textil")
   images      ProductImage[]
   colors      ProductColor[]
   variants    ProductVariant[]
@@ -363,6 +366,10 @@ model QuoteItem {
   // Costo de la técnica de impresión al momento de cotizar (congelado — no
   // recalcula si el precio del Service cambia después). 0 = sin técnica.
   printUnitCost  Decimal  @default(0) @db.Decimal(10, 2)
+  // Lo que el cliente eligió de la ficha del producto (validado contra sus colores/tallas).
+  colorName String?
+  size      String?
+  notes     String?  // indicaciones libres: ubicación del logo, textos a imprimir, etc.
 
   @@schema("promo_panel")
 }
@@ -385,6 +392,40 @@ enum JulioRole {
   USER
   ASSISTANT
   TOOL
+
+  @@schema("promo_panel")
+}
+
+// Pendientes que Julio le deja al equipo: pasar a un humano (HUMAN) o una pregunta
+// que no supo contestar con la base de conocimiento (GAP).
+model JulioEscalation {
+  id           String            @id @default(cuid())
+  kind         EscalationKind
+  status       EscalationStatus  @default(OPEN)
+  sessionId    String
+  channel      Channel
+  summary      String
+  contactName  String?
+  contactPhone String?
+  contactEmail String?
+  transcript   String?
+  createdAt    DateTime          @default(now())
+  resolvedAt   DateTime?
+
+  @@index([status, createdAt])
+  @@schema("promo_panel")
+}
+
+enum EscalationKind {
+  HUMAN
+  GAP
+
+  @@schema("promo_panel")
+}
+
+enum EscalationStatus {
+  OPEN
+  RESOLVED
 
   @@schema("promo_panel")
 }

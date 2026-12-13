@@ -24,6 +24,8 @@ export interface ApiProduct {
   images:      { url: string; isPrimary: boolean }[]
   colors:      { name: string; hex: string | null }[]
   variants:    { size: string | null; material: string | null; minQty: number }[]
+  printArea?:           string | null
+  suggestedTechniques?: string | null
 }
 
 export interface ApiCategory {

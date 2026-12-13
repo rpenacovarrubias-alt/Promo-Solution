@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { handleTextMessage } from '../../lib/julio/agent.js'
 import { obtenerFichaProducto } from '../../lib/julio/tools.js'
-import { sendMessage, sendPhoto, answerCallbackQuery } from '../../lib/julio/telegram.js'
+import { sendMessage, sendPhoto, sendDocument, answerCallbackQuery } from '../../lib/julio/telegram.js'
 
 const router = Router()
 const MAX_PRODUCT_CARDS = 15
@@ -20,6 +20,10 @@ function fichaCompletaTexto(p) {
     '',
     `💰 Precio: $${p.precio} MXN`,
     `📦 Cantidad mínima: ${p.cantidadMinima}`,
+    p.colores?.length && `🎨 Colores: ${p.colores.join(', ')}${p.coloresMas ? ` y ${p.coloresMas} más` : ''}`,
+    p.tallas?.length && `📏 Tallas: ${p.tallas.join(', ')}`,
+    p.areaImpresion && `🖨️ Área de impresión: ${p.areaImpresion}`,
+    p.tecnicasSugeridas && `✨ Técnicas sugeridas: ${p.tecnicasSugeridas}`,
     `📊 Stock disponible: ${p.stock ?? 'Consultar con un asesor'}`,
   ]
   return lineas.filter(Boolean).join('\n')
@@ -36,9 +40,14 @@ async function handleMessage(message, res) {
   }
 
   const sessionId = String(chatId)
-  const { text: reply, products } = await handleTextMessage(sessionId, 'TELEGRAM', text)
+  const { text: reply, products, quote } = await handleTextMessage(sessionId, 'TELEGRAM', text)
 
   await sendMessage(chatId, reply)
+
+  // El PDF de la cotización recién creada/modificada llega al mismo chat (no se reenvía una cotización repetida).
+  if (quote?.pdf) {
+    await sendDocument(chatId, quote.pdf.buffer, quote.pdf.filename, `Tu cotización ${quote.folio}`)
+  }
 
   for (const p of products.slice(0, MAX_PRODUCT_CARDS)) {
     const { caption, replyMarkup } = fichaCard(p)

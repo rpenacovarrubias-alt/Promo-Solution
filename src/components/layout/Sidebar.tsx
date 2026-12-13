@@ -16,6 +16,8 @@ import {
   FileStack,
   ShieldCheck,
   ExternalLink,
+  PackagePlus,
+  Bot,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -53,6 +55,7 @@ const navGroups: NavGroup[] = [
       { to: '/categorias',   icon: Tag,         label: 'Categorías' },
       { to: '/colecciones',  icon: FolderOpen,  label: 'Recomendaciones' },
       { to: '/productos',    icon: Package,     label: 'Productos' },
+      { to: '/catalogo-propio', icon: PackagePlus, label: 'Catálogo propio' },
       { to: '/servicios',    icon: Scissors,    label: 'Servicios' },
     ],
   },
@@ -63,6 +66,7 @@ const navGroups: NavGroup[] = [
     items: [
       { to: '/clientes',     icon: Users,    label: 'Clientes' },
       { to: '/cotizaciones', icon: FileText, label: 'Cotizaciones' },
+      { to: '/pendientes-julio', icon: Bot, label: 'Pendientes de Julio' },
     ],
   },
   {

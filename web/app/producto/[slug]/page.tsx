@@ -137,6 +137,8 @@ export default async function ProductoPage({ params }: Props) {
               ...producto.variants.map((v, i) => [
                 { label: i === 0 ? 'Talla / Material' : `Variante ${i + 1}`, value: [v.size, v.material].filter(Boolean).join(' — ') || null },
               ]).flat(),
+              { label: 'Área de impresión', value: producto.printArea ?? null },
+              { label: 'Técnicas sugeridas', value: producto.suggestedTechniques ?? null },
             ].filter(r => r.value).map(row => (
               <div key={row.label} className="flex gap-3 text-sm">
                 <span className="text-gray-500 w-32 flex-shrink-0">{row.label}</span>

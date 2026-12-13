@@ -33,6 +33,9 @@ export function formatProduct(p, clientMarkup) {
       .map(img => ({ url: img.url, isPrimary: img.isPrimary })),
     colors: (p.colors ?? []).map(c => ({ name: c.colorName, hex: c.hex ?? null })),
     variants: (p.variants ?? []).map(v => ({ size: v.size ?? null, material: v.material ?? null, minQty: v.minQty })),
+    // Solo el catálogo propio (Promosolution) los captura; los proveedores con API vienen en null.
+    printArea: p.printArea ?? null,
+    suggestedTechniques: p.suggestedTechniques ?? null,
   }
 }
 
